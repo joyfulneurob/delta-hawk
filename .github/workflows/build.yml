@@ -1,0 +1,52 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache ImGui
+        uses: actions/cache@v4
+        with:
+          path: third_party/imgui
+          key: imgui-v1.90.9
+
+      - name: Fetch ImGui
+        shell: pwsh
+        run: |
+          if (!(Test-Path third_party/imgui/imgui.cpp)) {
+            git clone --depth 1 --branch v1.90.9 https://github.com/ocornut/imgui.git third_party/imgui
+          }
+
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: delta-hawk-win64
+          path: build/Release/delta-hawk.exe
+          if-no-files-found: warn
+
+  linux-math:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build math tests (platform independent)
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target test_math
+          ./build/test_math

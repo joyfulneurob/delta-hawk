@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: MIT
+// delta-hawk / src/main.cpp
+// 程序入口：附加 -> 每帧抓世界 -> 功能层计算 -> 独立 Overlay 呈现。
+// 设计原则：只读游戏内存，绝不写入；所有副作用只发生在自己的窗口与输入层。
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <thread>
+
+#include "dh/config.h"
+#include "dh/draw.h"
+#include "dh/engine.h"
+#include "dh/features.h"
+#include "dh/overlay.h"
+#include "dh/process.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+namespace {
+
+#ifdef _WIN32
+void MoveMouse(float dx, float dy) {
+    INPUT in{};
+    in.type = INPUT_MOUSE;
+    in.mi.dx = static_cast<LONG>(dx);
+    in.mi.dy = static_cast<LONG>(dy);
+    in.mi.dwFlags = MOUSEEVENTF_MOVE;
+    SendInput(1, &in, sizeof(INPUT));
+}
+
+bool KeyDown(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+void GetDesktopSize(int& w, int& h) {
+    w = GetSystemMetrics(SM_CXSCREEN);
+    h = GetSystemMetrics(SM_CYSCREEN);
+}
+
+// 简易热键边沿检测
+class EdgeKey {
+public:
+    explicit EdgeKey(int vk) : vk_(vk) {}
+    bool Pressed() {
+        const bool down = (GetAsyncKeyState(vk_) & 0x8000) != 0;
+        const bool edge = down && !last_;
+        last_ = down;
+        return edge;
+    }
+
+private:
+    int vk_ = 0;
+    bool last_ = false;
+};
+#else
+void MoveMouse(float, float) {}
+bool KeyDown(int) { return false; }
+void GetDesktopSize(int& w, int& h) { w = 1920; h = 1080; }
+struct EdgeKey {
+    explicit EdgeKey(int) {}
+    bool Pressed() { return false; }
+};
+#endif
+
+constexpr const char* kVersion = "0.9.0";
+constexpr const char* kDefaultOffsets = "config/offsets.ini";
+constexpr const char* kDefaultConfig = "config/config.ini";
+
+// 候选进程名：不同渠道共用同一客户端二进制名
+const std::vector<std::string> kProcessNames = {
+    "DeltaForceClient-Win64-Shipping.exe",
+    "DeltaForceClient.exe",
+    "DeltaForce-Win64-Shipping.exe",
+};
+
+std::string FormatStatus(const dh::WorldSnapshot& snap, bool attached, dh::ReaderKind kind) {
+    char buf[256];
+    const char* kindName = kind == dh::ReaderKind::kUserRpm ? "RPM"
+                         : kind == dh::ReaderKind::kDriverIo ? "DRIVER"
+                                                           : "DMA";
+    if (!attached) return "未附加进程";
+    std::snprintf(buf, sizeof(buf), "%s 通道 | 实体 %d / 扫描 %d | 读取 %.2f ms",
+                  kindName, snap.actorAccepted, snap.actorScanned, snap.readMs);
+    return buf;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    std::string offsetPath = kDefaultOffsets;
+    std::string configPath = kDefaultConfig;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--offsets") == 0 && i + 1 < argc) offsetPath = argv[++i];
+        else if (std::strcmp(argv[i], "--config") == 0 && i + 1 < argc) configPath = argv[++i];
+        else if (std::strcmp(argv[i], "--help") == 0) {
+            std::printf("delta-hawk %s\n  --offsets <path>  偏移文件 (默认 config/offsets.ini)\n"
+                        "  --config <path>   配置文件 (默认 config/config.ini)\n", kVersion);
+            return 0;
+        }
+    }
+
+#ifdef _WIN32
+    // 单实例
+    HANDLE mutex = CreateMutexW(nullptr, TRUE, L"Global\\DeltaHawk_Instance");
+    if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
+        std::printf("[main] 已有实例在运行\n");
+        return 1;
+    }
+#endif
+
+    std::printf("delta-hawk %s\n", kVersion);
+
+    dh::IniFile ini;
+    if (!ini.Load(offsetPath)) {
+        std::printf("[main] 无法加载偏移文件 %s\n", offsetPath.c_str());
+        return 1;
+    }
+    const dh::Offsets offsets = dh::Offsets::FromIni(ini);
+    offsets.Dump();
+
+    dh::Settings settings;
+    settings.Load(configPath);
+
+    dh::Process proc;
+    proc.SetReaderKind(dh::ReaderKind::kDriverIo);   // ACE 下默认走驱动通道
+    if (!proc.AttachByName(kProcessNames)) {
+        std::printf("[main] 未找到游戏进程，已列出当前进程供核对：\n");
+        for (const auto& [pid, name] : dh::EnumProcesses()) {
+            if (name.find("Delta") != std::string::npos || name.find("delta") != std::string::npos)
+                std::printf("  pid=%u  %s\n", pid, name.c_str());
+        }
+        return 1;
+    }
+    std::printf("[main] 已附加 pid=%u  base=0x%llX\n", proc.Pid(),
+                (unsigned long long)proc.BaseAddress());
+
+    if (!proc.Probe()) {
+        std::printf("[main] 读取通道不可用。请检查：\n"
+                    "  1) 驱动是否加载并创建了设备（见 docs/04-反检测与OPSEC.md）\n"
+                    "  2) offsets.ini 中 gworld/gobjects 是否已更新\n");
+        return 1;
+    }
+
+    int screenW = 0, screenH = 0;
+    GetDesktopSize(screenW, screenH);
+
+    dh::Overlay overlay;
+    if (!overlay.Create("delta-hawk", screenW, screenH, settings.streamproof)) {
+        std::printf("[main] Overlay 创建失败\n");
+        return 1;
+    }
+
+    dh::Engine engine(proc, offsets);
+    dh::EspRenderer esp;
+    dh::Aimbot aimbot;
+
+    EdgeKey menuKey(settings.menuKey);
+    EdgeKey toggleKey(VK_F1);
+
+    using Clock = std::chrono::steady_clock;
+    auto last = Clock::now();
+    double fps = 0.0;
+
+    bool running = true;
+    while (running) {
+#ifdef _WIN32
+        if (!overlay.PumpMessages()) break;
+#endif
+        const auto now = Clock::now();
+        const float deltaMs = std::chrono::duration<float, std::milli>(now - last).count();
+        last = now;
+        if (deltaMs > 0.01f) fps = fps * 0.9 + (1000.0 / deltaMs) * 0.1;
+
+        if (menuKey.Pressed()) {
+            settings.menuVisible = !settings.menuVisible;
+            overlay.SetClickThrough(!settings.menuVisible);
+        }
+        if (toggleKey.Pressed()) overlay.SetClickThrough(true);
+
+        overlay.SetStreamproof(settings.streamproof);
+
+        dh::WorldSnapshot snap = engine.Tick();
+
+        dh::FrameContext ctx{snap, settings, screenW, screenH, static_cast<float>(fps)};
+
+        dh::DrawList draw;
+        esp.Render(ctx, draw);
+
+        // 瞄准辅助（只在触发键按下时动作）
+        const bool aimDown = KeyDown(settings.aimKey);
+        if (aimDown && settings.aimEnabled) {
+            const dh::AimDebug dbg = aimbot.Update(ctx, aimDown, MoveMouse, deltaMs);
+            if (dbg.hasTarget && settings.menuVisible) {
+                draw.AddText(dh::Vec2{12.0f, 34.0f}, "AIM", dh::Color{1.0f, 0.4f, 0.4f, 1.0f}, 1.0f);
+            }
+        }
+
+        if (!overlay.BeginFrame()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(4));
+            continue;
+        }
+
+        const std::string status = FormatStatus(snap, proc.IsAttached(), proc.GetReaderKind());
+        if (dh::DrawMenu(&settings, status.c_str())) {
+            settings.Save(configPath);
+            std::printf("[main] 配置已保存到 %s\n", configPath.c_str());
+        }
+
+        overlay.Render(draw);
+        overlay.EndFrame();
+
+        // 菜单隐藏时让出 CPU，避免无意义占用
+        if (!settings.menuVisible) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+
+    overlay.Destroy();
+    proc.Detach();
+    std::printf("[main] 已退出\n");
+    return 0;
+}

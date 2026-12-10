@@ -1,0 +1,31 @@
+# 构建产物
+build/
+out/
+*.exe
+*.obj
+*.o
+*.lib
+*.dll
+*.pdb
+*.ilk
+*.exp
+
+# 本地偏移（随版本变化，不入库）
+config/offsets.ini
+!config/offsets.example.ini
+config/*.local.ini
+
+# 第三方
+third_party/imgui/
+third_party/*/
+
+# 工具临时输出
+tools/__pycache__/
+*.json.bak
+
+# IDE
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
