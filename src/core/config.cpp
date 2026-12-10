@@ -239,6 +239,8 @@ bool Settings::Load(const std::string& path) {
     menuKey = ini.GetInt("ui", "menu_key", menuKey);
     streamproof = ini.GetBool("ui", "streamproof", streamproof);
     drawFps = ini.GetBool("ui", "draw_fps", drawFps);
+
+    readerKind = ini.GetString("core", "reader", readerKind);
     return true;
 }
 
@@ -272,6 +274,8 @@ bool Settings::Save(const std::string& path) const {
     ini.Set("ui", "menu_key", std::to_string(menuKey));
     ini.Set("ui", "streamproof", streamproof ? "1" : "0");
     ini.Set("ui", "draw_fps", drawFps ? "1" : "0");
+
+    ini.Set("core", "reader", readerKind);
     return ini.Save(path);
 }
 

@@ -97,6 +97,8 @@ done
 echo "[LD] $OUT_DIR/delta-hawk.exe"
 "${TARGET}-g++" -o "$OUT_DIR/delta-hawk.exe" "${OBJS[@]}" \
     -static -static-libgcc -static-libstdc++ \
+    -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1 \
+    -Wl,--major-os-version,6 -Wl,--minor-os-version,1 \
     -Wl,-Bstatic -lstdc++ -lwinpthread -Wl,-Bdynamic \
     -ld3d11 -ldxgi -ldxguid -ldwmapi -ld3dcompiler -lpsapi -lgdi32 -luser32 -lshell32
 

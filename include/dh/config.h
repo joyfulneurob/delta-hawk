@@ -134,6 +134,10 @@ struct Settings {
     bool streamproof = true;
     bool drawFps = true;
 
+    // 读取通道（rpm / driver / dma）。CLI --reader 优先于此值。
+    // 默认 rpm：不依赖自备驱动，能走到 Probe 真正验证通道是否可用。
+    std::string readerKind = "rpm";
+
     bool Load(const std::string& path);
     bool Save(const std::string& path) const;
 };

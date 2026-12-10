@@ -67,7 +67,7 @@ struct EdgeKey {
 #endif
 #endif
 
-constexpr const char* kVersion = "0.9.0";
+constexpr const char* kVersion = "0.9.1";
 constexpr const char* kDefaultOffsets = "config/offsets.ini";
 constexpr const char* kDefaultConfig = "config/config.ini";
 
@@ -94,12 +94,17 @@ std::string FormatStatus(const dh::WorldSnapshot& snap, bool attached, dh::Reade
 int main(int argc, char** argv) {
     std::string offsetPath = kDefaultOffsets;
     std::string configPath = kDefaultConfig;
+    std::string readerOverride;   // --reader rpm|driver|dma，优先于 config 的 [core] reader
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--offsets") == 0 && i + 1 < argc) offsetPath = argv[++i];
         else if (std::strcmp(argv[i], "--config") == 0 && i + 1 < argc) configPath = argv[++i];
+        else if (std::strcmp(argv[i], "--reader") == 0 && i + 1 < argc) readerOverride = argv[++i];
         else if (std::strcmp(argv[i], "--help") == 0) {
-            std::printf("delta-hawk %s\n  --offsets <path>  偏移文件 (默认 config/offsets.ini)\n"
-                        "  --config <path>   配置文件 (默认 config/config.ini)\n", kVersion);
+            std::printf("delta-hawk %s\n"
+                        "  --offsets <path>   偏移文件 (默认 config/offsets.ini)\n"
+                        "  --config <path>    配置文件 (默认 config/config.ini)\n"
+                        "  --reader <kind>    读取通道: rpm | driver | dma (默认 rpm)\n",
+                        kVersion);
             return 0;
         }
     }
@@ -127,7 +132,22 @@ int main(int argc, char** argv) {
     settings.Load(configPath);
 
     dh::Process proc;
-    proc.SetReaderKind(dh::ReaderKind::kDriverIo);   // ACE 下默认走驱动通道
+    // 通道选择：CLI --reader > config [core] reader > 默认 rpm
+    // 默认 rpm 的理由：不依赖自备驱动，能真正走到 Probe 验证"附加 + 读取"是否可用。
+    // 有 ACE 的客户端上 rpm 会被拒（Probe 失败），此时换 driver / dma。
+    {
+        const std::string kindStr = !readerOverride.empty() ? readerOverride : settings.readerKind;
+        dh::ReaderKind kind = dh::ReaderKind::kUserRpm;
+        if (kindStr == "driver" || kindStr == "io") kind = dh::ReaderKind::kDriverIo;
+        else if (kindStr == "dma") kind = dh::ReaderKind::kDma;
+        else if (kindStr != "rpm" && !kindStr.empty()) {
+            std::printf("[main] 未知读取通道 '%s'，回退 rpm（可选: rpm|driver|dma）\n", kindStr.c_str());
+        }
+        proc.SetReaderKind(kind);
+        const char* label = kind == dh::ReaderKind::kUserRpm ? "rpm"
+                          : kind == dh::ReaderKind::kDriverIo ? "driver" : "dma";
+        std::printf("[main] 读取通道: %s\n", label);
+    }
     if (!proc.AttachByName(kProcessNames)) {
         std::printf("[main] 未找到游戏进程，已列出当前进程供核对：\n");
         for (const auto& [pid, name] : dh::ListProcesses()) {

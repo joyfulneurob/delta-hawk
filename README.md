@@ -227,15 +227,22 @@ ctest --test-dir build --output-on-failure     # 1/1 passed，24 条断言
 |---|---|---|
 | 数学/投影正确性 | ✅ 已验证 | `test_math` 24 条断言 + `ctest` 1/1 passed |
 | Windows 侧可编译 | ✅ 已验证 | mingw-w64 g++ 16.2：15/15 翻译单元通过（[`docs/06`](docs/06-构建与验证记录.md)） |
-| Windows 侧可链接 | ✅ 已验证 | 链接产出 `PE32+ executable (console) x86-64`，无第三方 DLL 依赖 |
+| Windows 侧可链接 | ✅ 已验证 | 链接产出 `PE32+ executable (console) x86-64`，PE 头 6.1 / NX+ASLR，无第三方 DLL 依赖 |
 | 只读约定 | ✅ 已验证 | `scripts/check_readonly.sh` 通过（无写内存/注入/网络调用） |
-| 程序能起窗、能画 | ⚠️ 未验证 | 需 Windows + D3D11 环境执行产物 |
-| 能 attach 游戏读到内存 | ⚠️ 未验证 | 需真实游戏进程 + 可用读取通道（ACE 会拦 RPM） |
+| 程序能起窗、能画 | ⚠️ 未验证 | 需 Windows + D3D11 环境执行产物；`scripts/verify_on_windows.ps1` 第 2 步可自动判定 |
+| 能 attach 游戏读到内存 | ⚠️ 未验证 | 需真实游戏进程 + 可用读取通道（ACE 会拦 RPM）；`verify_on_windows.ps1` 第 3 步用 notepad 做分界判定 |
 | ESP 贴合 / 骨骼 / 自瞄手感 | ⚠️ 未验证 | 需与当前游戏 build 匹配的偏移 + 游戏内实测 |
 
 **为什么后三行不能打勾**：交叉编译只证明"能生成合法 PE"，不证明运行时行为。它依赖三个外部条件——Windows 执行环境、游戏客户端与可用读取通道、匹配当前版本的游戏偏移表——都不在本仓库控制范围内。
 
-最快的自证路径（给有条件的人）：把 `config.ini` 的进程名临时改成 `notepad.exe`，跑一次。`[probe] ok` 说明"附加 + 读取 + PE 头校验"这条链路是通的；这一步过了还没数据，问题才在 ACE 或偏移，而不在代码。
+最快的自证路径（给有条件的人）：
+
+```powershell
+.\scripts\verify_on_windows.ps1
+```
+
+四步自动判定：PE 头 → 起窗口（D3D11+DWM+ImGui）→ 附加 notepad 读 `MZ`（关键分界点）→ 游戏侧现状。
+第 3 步过了就说明"构建 + 权限"都没问题；此时游戏仍读不到，结论就是 ACE 拦截，与代码无关。
 
 ## Roadmap
 

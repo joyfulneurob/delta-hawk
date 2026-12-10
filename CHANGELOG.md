@@ -46,12 +46,20 @@
 
 ```
 x86_64-w64-mingw32-g++ 16.2.0 / mingw-w64 14.0.0
-15 个 TU 编译通过 → 链接产出 build-win/delta-hawk.exe
+15 个 TU 编译通过 → 链接产出 out/delta-hawk.exe
 file: PE32+ executable (console) x86-64, for MS Windows
+PE 头: Subsystem=6.1 CUI, NX_COMPAT|DYNAMIC_BASE|HIGH_ENTROPY_VA
 导入表: d3d11.dll / dwmapi.dll / D3DCOMPILER_47.dll / KERNEL32 / USER32 / GDI32
 无 libwinpthread-1.dll 依赖（已静态链接）
 ctest: 1/1 passed（24 条数学断言）
+check_readonly.sh: 通过（无写内存 / 注入 / 网络调用）
 ```
+
+### 新增（补充）
+
+- `scripts/verify_on_windows.ps1`：Windows 端一键四步验证（PE 头 → 起窗口 → 附加 notepad 读 MZ → 游戏侧现状），把"代码问题"与"ACE 拦截"分开
+- `--reader rpm|driver|dma` CLI 参数 + `config [core] reader=` 键；**默认改为 `rpm`**（原硬编码 `driver`，新用户无驱动时连 `Probe` 都走不到，无法区分"缺驱动"与"代码错"）
+- PE 子系统版本显式指定为 6.1（mingw 默认 5.2，与实际用到的 Win10 API 不符）
 
 ## [0.9.0] - 2026-12-10
 
