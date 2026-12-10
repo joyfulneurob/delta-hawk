@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: MIT
+# delta-hawk 代码风格（CONTRIBUTING.md 引用）
+# 用法：clang-format -i src/**/*.cpp include/**/*.h
+---
+Language: Cpp
+BasedOnStyle: Google
+
+Standard: c++17
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+AccessModifierOffset: -4
+
+# 指针/引用贴类型：int* p（与项目现有代码一致）
+PointerAlignment: Left
+DerivePointerAlignment: false
+
+# 大括号：函数与类换行，控制语句同行（项目现有风格）
+BreakBeforeBraces: Attach
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+
+# 头文件顺序：自身头 -> 标准库 -> 第三方 -> 项目内
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"dh/'
+    Priority: 1
+  - Regex: '^<[a-z_]+>'
+    Priority: 2
+  - Regex: '^"(imgui|backends/)'
+    Priority: 3
+  - Regex: '.*'
+    Priority: 4
+
+# 对齐与空白
+AlignAfterOpenBracket: Align
+AlignConsecutiveAssignments: false
+AlignConsecutiveDeclarations: false
+AlignTrailingComments: true
+SpaceAfterCStyleCast: false
+SpacesBeforeTrailingComments: 2
+
+# 注释（保留原有中文注释排版，不强制重排）
+ReflowComments: false
