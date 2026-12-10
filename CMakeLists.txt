@@ -60,12 +60,16 @@ endif()
 
 # ---------------------------------------------------------------- executable
 if(WIN32)
+    enable_language(RC)
     add_executable(delta-hawk
         src/main.cpp
         ${DH_CORE_SOURCES}
         src/overlay/d3d11_overlay.cpp
         src/overlay/menu.cpp
+        resources/delta-hawk.rc
     )
+    set_source_files_properties(resources/delta-hawk.rc PROPERTIES
+        COMPILE_FLAGS "-I${CMAKE_CURRENT_SOURCE_DIR}/resources")
     target_include_directories(delta-hawk PRIVATE include)
     target_link_libraries(delta-hawk PRIVATE ${DH_IMGUI_TARGET} d3d11 dxgi dwmapi)
     target_compile_definitions(delta-hawk PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)

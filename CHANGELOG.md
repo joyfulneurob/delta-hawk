@@ -60,6 +60,13 @@ check_readonly.sh: 通过（无写内存 / 注入 / 网络调用）
 - `scripts/verify_on_windows.ps1`：Windows 端一键四步验证（PE 头 → 起窗口 → 附加 notepad 读 MZ → 游戏侧现状），把"代码问题"与"ACE 拦截"分开
 - `--reader rpm|driver|dma` CLI 参数 + `config [core] reader=` 键；**默认改为 `rpm`**（原硬编码 `driver`，新用户无驱动时连 `Probe` 都走不到，无法区分"缺驱动"与"代码错"）
 - PE 子系统版本显式指定为 6.1（mingw 默认 5.2，与实际用到的 Win10 API 不符）
+- `resources/delta-hawk.manifest` + `delta-hawk.rc`：嵌入 PE 资源节的 DPI 感知清单（PerMonitorV2）与版本信息
+- `main.cpp::EnableDpiAwareness()`：三级回退（`SetProcessDpiAwarenessContext` → `SetProcessDpiAwareness` → `SetProcessDPIAware`），全部 `GetProcAddress` 动态取
+
+### 修复（补充）
+
+- **高 DPI 下覆盖层尺寸错误**：进程未声明 DPI 感知时，150%/200% 缩放下 `GetSystemMetrics(SM_CXSCREEN)` 返回逻辑像素（如 1280×720 而不是 1920×1080），覆盖窗口建得比屏幕小，ESP 只画在左上角且整体偏移。manifest + 启动时动态设置双保险。
+- `.rsrc` 节此前不存在（无版本信息、无 manifest），资源管理器里看不到版本，也无法被系统识别 DPI 声明
 
 ## [0.9.0] - 2026-12-10
 

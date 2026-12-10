@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: MIT
+// delta-hawk / resources/delta-hawk.rc
+// 把 manifest 嵌进 PE 资源节。
+// 资源类型 24 = RT_MANIFEST，ID 1 = CREATEPROCESS_MANIFEST_RESOURCE_ID（可执行文件用这个 ID）。
+//
+// 为什么必须嵌进去而不是放同名 .manifest 文件在旁边：
+//   外部 manifest 在部分场景（从网络共享启动、被某些启动器拉起）不会生效，
+//   而 DPI 不生效会直接导致覆盖层尺寸错误。
+//
+// MinGW 编译：x86_64-w64-mingw32-windres delta-hawk.rc -O coff -o delta-hawk.res.o
+// MSVC 编译：直接把 .rc 加进工程，VS 自动调 rc.exe
+
+#include <windows.h>
+
+1 RT_MANIFEST "delta-hawk.manifest"
+
+// 版本信息（属性 → 详细信息里能看到，便于排查"用户到底跑的哪个版本"）
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    0,9,1,0
+ PRODUCTVERSION 0,9,1,0
+ FILEFLAGSMASK  0x3fL
+ FILEFLAGS      0x0L
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_APP
+ FILESUBTYPE    VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404b0"            // 简体中文, Unicode
+        BEGIN
+            VALUE "CompanyName",      "delta-hawk contributors"
+            VALUE "FileDescription",  "delta-hawk - UE external reader overlay (research)"
+            VALUE "FileVersion",      "0.9.1.0"
+            VALUE "InternalName",     "delta-hawk"
+            VALUE "LegalCopyright",   "MIT License"
+            VALUE "OriginalFilename", "delta-hawk.exe"
+            VALUE "ProductName",      "delta-hawk"
+            VALUE "ProductVersion",   "0.9.1.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x804, 1200
+    END
+END

@@ -179,10 +179,14 @@ delta-hawk/
 │   ├── 04-反检测与OPSEC.md
 │   ├── 05-快速上手.md          # clone → 第一个方框
 │   └── 06-构建与验证记录.md    # 真实构建日志与验证边界
+├── resources/
+│   ├── delta-hawk.rc         # 资源脚本（manifest + 版本信息）
+│   └── delta-hawk.manifest   # DPI 感知 PerMonitorV2 + 兼容性声明
 └── scripts/
     ├── build_msvc.ps1          # Windows 一键构建
     ├── build_mingw.sh          # 交叉编译（含依赖核对）
     ├── toolchain-mingw64.cmake # CMake 交叉工具链
+    ├── verify_on_windows.ps1   # Windows 一键四步验证
     └── check_readonly.sh       # 只读约定自检
 ```
 

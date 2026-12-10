@@ -88,6 +88,16 @@ for src in "${SOURCES[@]}"; do
     OBJS+=("$obj")
 done
 
+# ---------------------------------------------------------------- 资源（manifest + 版本信息）
+# manifest 必须嵌进 PE 资源节：外部同名 .manifest 在部分启动方式下不生效，
+# 而 DPI 感知失效会直接导致覆盖窗口尺寸错误（150% 缩放下 ESP 只画在左上角）。
+RES_OBJ="$BUILD_DIR/obj/resources_delta-hawk.res.o"
+if [ ! -f "$RES_OBJ" ] || [ resources/delta-hawk.rc -nt "$RES_OBJ" ]; then
+    echo "[RC] resources/delta-hawk.rc"
+    "${TARGET}-windres" -I resources -O coff resources/delta-hawk.rc -o "$RES_OBJ"
+fi
+OBJS+=("$RES_OBJ")
+
 # ---------------------------------------------------------------- 链接
 # 关键项（每条都对应一个真实踩过的坑，见 docs/06）：
 #   -static/-lwinpthread  否则依赖 libwinpthread-1.dll，干净 Windows 上静默闪退

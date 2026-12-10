@@ -34,7 +34,46 @@ void MoveMouse(float dx, float dy) {
 
 bool KeyDown(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
+// DPI 感知：不做这一步，150% 缩放的笔记本上 GetSystemMetrics(SM_CXSCREEN) 返回
+// 逻辑像素（如 1280x720），覆盖窗口建得比屏幕小，ESP 只画在左上角且整体偏移。
+// 三种 API 按可用性递减尝试，覆盖 Win7 ~ Win11：
+//   1) SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)  Win10 1703+（最正确）
+//   2) SetProcessDpiAwareness(2)                            Win8.1+  (shcore.dll)
+//   3) SetProcessDPIAware()                                 Vista+   (user32)
+// 全部用 GetProcAddress 动态取，避免老系统导入失败。manifest 里也声明了，双保险。
+void EnableDpiAwareness() {
+    using SetCtxFn = BOOL(WINAPI*)(HANDLE);
+    using SetAwareFn = HRESULT(WINAPI*)(int);
+
+    // FARPROC -> 具体函数指针：直接 reinterpret_cast 会触发 -Wcast-function-type，
+    // 用 memcpy 中转既无警告也不违反严格别名
+    auto fetch = [](HMODULE mod, const char* name, auto& out) {
+        FARPROC raw = GetProcAddress(mod, name);
+        out = nullptr;
+        static_assert(sizeof(out) == sizeof(raw), "function pointer size mismatch");
+        std::memcpy(&out, &raw, sizeof(out));
+        return out != nullptr;
+    };
+
+    if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
+        SetCtxFn fn = nullptr;
+        if (fetch(user32, "SetProcessDpiAwarenessContext", fn)) {
+            // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 == (HANDLE)-4
+            if (fn(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4)))) return;
+        }
+    }
+    if (HMODULE shcore = LoadLibraryW(L"shcore.dll")) {
+        SetAwareFn fn = nullptr;
+        if (fetch(shcore, "SetProcessDpiAwareness", fn)) {
+            // PROCESS_PER_MONITOR_DPI_AWARE == 2
+            if (SUCCEEDED(fn(2))) return;
+        }
+    }
+    SetProcessDPIAware();   // 兜底：系统级 DPI 感知
+}
+
 void GetDesktopSize(int& w, int& h) {
+    // 进程已 DPI aware，这里拿到的是物理像素，与覆盖窗口/投影坐标一致
     w = GetSystemMetrics(SM_CXSCREEN);
     h = GetSystemMetrics(SM_CYSCREEN);
 }
@@ -92,6 +131,9 @@ std::string FormatStatus(const dh::WorldSnapshot& snap, bool attached, dh::Reade
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef _WIN32
+    EnableDpiAwareness();   // 必须在任何窗口/尺寸查询之前
+#endif
     std::string offsetPath = kDefaultOffsets;
     std::string configPath = kDefaultConfig;
     std::string readerOverride;   // --reader rpm|driver|dma，优先于 config 的 [core] reader
