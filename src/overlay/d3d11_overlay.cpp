@@ -15,11 +15,14 @@
 
 #include <chrono>
 #include <cstdio>
+#include <cwchar>
 #include <cstring>
 
+#ifdef _MSC_VER
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "dwmapi.lib")
+#endif
 
 #include "imgui.h"
 #include "backends/imgui_impl_dx11.h"
@@ -78,10 +81,17 @@ bool Overlay::Create(const std::string& title, int width, int height, bool strea
     wc.lpszClassName = cls;
     if (!RegisterClassExW(&wc)) return false;
 
+    // UTF-8 -> UTF-16：窗口标题来自 config.ini / 命令行，仅用于本地识别，不进 Alt-Tab
+    wchar_t wtitle[128] = L"";
+    if (!title.empty()) {
+        MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, wtitle,
+                            static_cast<int>(sizeof(wtitle) / sizeof(wtitle[0])));
+    }
+
     const int x = 0, y = 0;
     hwnd_ = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
-        cls, L"", WS_POPUP, x, y, width, height, nullptr, nullptr, wc.hInstance, nullptr);
+        cls, wtitle, WS_POPUP, x, y, width, height, nullptr, nullptr, wc.hInstance, nullptr);
     if (!hwnd_) return false;
 
     // 全屏覆盖
@@ -148,7 +158,8 @@ void Overlay::CreateRenderTarget() {
 
     ID3D11Texture2D* back = nullptr;
     auto* sc = static_cast<IDXGISwapChain*>(swapchain_);
-    if (FAILED(sc->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&back))) || !back)
+    // 用 IID_ 常量而不是 __uuidof：后者是 MSVC 扩展，MinGW 下无法编译
+    if (FAILED(sc->GetBuffer(0, IID_ID3D11Texture2D, reinterpret_cast<void**>(&back))) || !back)
         return;
     static_cast<ID3D11Device*>(device_)
         ->CreateRenderTargetView(back, nullptr, reinterpret_cast<ID3D11RenderTargetView**>(&rtv_));

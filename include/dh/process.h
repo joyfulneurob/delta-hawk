@@ -100,6 +100,8 @@ private:
 };
 
 // 枚举所有进程名（调试/确认游戏进程名用）
-std::vector<std::pair<uint32_t, std::string>> EnumProcesses();
+// 注意：不要命名为 EnumProcesses —— psapi.h 有对象式宏 #define EnumProcesses K32EnumProcesses，
+// 会把定义改名，而调用点（未 include psapi.h 的 TU）仍引用原名，导致链接期 undefined reference。
+std::vector<std::pair<uint32_t, std::string>> ListProcesses();
 
 }  // namespace dh

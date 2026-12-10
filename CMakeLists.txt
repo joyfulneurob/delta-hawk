@@ -74,17 +74,23 @@ if(WIN32)
         target_compile_options(delta-hawk PRIVATE /W4 /permissive- /utf-8)
         set_target_properties(delta-hawk PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE")
     else()
-        # MinGW 交叉编译
-        target_compile_options(delta-hawk PRIVATE -Wall -Wextra -municode)
-        target_link_libraries(delta-hawk PRIVATE -static-libgcc -static-libstdc++ -lgdi32 -luser32)
+        # MinGW 交叉编译。注意：入口是 char** main()，不能加 -municode
+        # （-municode 会要求 wmain/wWinMain，导致 undefined reference to WinMain）
+        target_compile_options(delta-hawk PRIVATE -Wall -Wextra)
+        target_link_options(delta-hawk PRIVATE
+            -static -static-libgcc -static-libstdc++
+            -Wl,-Bstatic -lstdc++ -lwinpthread -Wl,-Bdynamic)
+        target_link_libraries(delta-hawk PRIVATE
+            d3d11 dxgi dxguid dwmapi d3dcompiler psapi gdi32 user32 shell32)
     endif()
 else()
     message(STATUS "非 Windows 平台：仅构建数学/配置库与单元测试（Overlay 需 Windows + DX11）")
 endif()
 
 # ---------------------------------------------------------------- tests
+enable_testing()
+
 add_executable(test_math tests/test_math.cpp src/core/math.cpp)
 target_include_directories(test_math PRIVATE include)
 add_test(NAME math COMMAND test_math)
 
-enable_testing()

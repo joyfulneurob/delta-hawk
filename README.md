@@ -1,5 +1,13 @@
 # delta-hawk
 
+[![build](https://github.com/OWNER/delta-hawk/actions/workflows/build.yml/badge.svg)](https://github.com/OWNER/delta-hawk/actions/workflows/build.yml)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey.svg)]()
+[![mingw](https://img.shields.io/badge/mingw--w64-g%2B%2B%2016.2-brightgreen.svg)](docs/06-构建与验证记录.md)
+[![c++](https://img.shields.io/badge/C%2B%2B-17-00599C.svg)]()
+
+> ⚠️ **先读 [`DISCLAIMER.md`](DISCLAIMER.md)**：本项目是外部读取 + 图形编程的**技术研究样本**，只读、不注入、不写游戏内存、不含任何 `.sys`。禁止用于任何在线服务器。使用者自担全部后果。
+
 《三角洲行动》（Delta Force / Hawk Ops，PC 端）外部辅助工具。**纯只读、不注入、不修改游戏内存**，独立进程 + 独立 D3D11 覆盖窗口。
 
 ```
@@ -45,16 +53,31 @@
 
 ### 构建
 
-```bash
-# Windows (MSVC)
-cmake -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release
-# 产物: build/Release/delta-hawk.exe
+三个入口，选一个：
 
-# 交叉编译（Linux/macOS -> Windows）
-sudo apt install mingw-w64        # macOS: brew install mingw-w64
+```bash
+# ① Windows + MSVC（推荐）
+.\scripts\build_msvc.ps1
+#   等价手动：
+#   cmake -B build -G "Visual Studio 17 2022" -A x64
+#   cmake --build build --config Release
+#   产物: build\Release\delta-hawk.exe
+
+# ② Linux/macOS 交叉编译出 Windows exe
+brew install mingw-w64          # macOS
+sudo apt install g++-mingw-w64-x86-64   # Debian/Ubuntu
 ./scripts/build_mingw.sh
+#   产物: out/delta-hawk.exe（静态链接，无第三方 DLL 依赖）
+
+# ③ 用 CMake 交叉工具链（等价于 ②）
+cmake -B build-mingw -DCMAKE_TOOLCHAIN_FILE=scripts/toolchain-mingw64.cmake \
+      -DCMAKE_BUILD_TYPE=Release
+cmake --build build-mingw --parallel
 ```
+
+**没有 Windows 机器？** 直接下 CI 产物：`Actions` → 最新 `build` → Artifacts → `delta-hawk-win64-mingw`（Ubuntu 交叉编译产出）或 `delta-hawk-win64-msvc`。
+
+构建阶段的实际验证记录（15 个翻译单元、链接期踩的 3 个坑、导入表核对）见 [`docs/06-构建与验证记录.md`](docs/06-构建与验证记录.md)。
 
 ### 运行
 
@@ -115,7 +138,16 @@ python tools/sdk_dump.py --probe BP_PlayerCharacter_C # 字段探针：偏移 �
 
 ```
 delta-hawk/
-├── CMakeLists.txt
+├── CMakeLists.txt              # MSVC / MinGW 双构建
+├── README.md / LICENSE(MIT)
+├── DISCLAIMER.md               # 用途边界与风险（先读这个）
+├── SECURITY.md                 # 安全报告渠道 + 只读设计约定
+├── CONTRIBUTING.md             # 提交规范 + 偏移校准贡献流程
+├── CHANGELOG.md / CODE_OF_CONDUCT.md
+├── .github/
+│   ├── workflows/build.yml     # MSVC 构建 + mingw 交叉 + 数学测试 + Python 检查
+│   ├── ISSUE_TEMPLATE/{bug_report,offset_update,feature_request}.md
+│   └── PULL_REQUEST_TEMPLATE.md
 ├── include/dh/
 │   ├── math.h          # UE4 坐标系 / 旋转 / 投影（平台无关，可单测）
 │   ├── config.h        # INI 解析 + Offsets + Settings
@@ -132,25 +164,43 @@ delta-hawk/
 │   └── main.cpp
 ├── tools/
 │   ├── offsets_scan.py # 偏移自动扫描
-│   └── sdk_dump.py     # 类统计 / 字段探针
+│   ├── sdk_dump.py     # 类统计 / 字段探针
+│   └── requirements.txt # 只有 pymem
 ├── config/
 │   ├── offsets.example.ini  # 偏移模板（入库）
 │   ├── offsets.ini     # 实际偏移（扫描器生成，不入库）
 │   └── config.ini      # 运行时配置
 ├── tests/test_math.cpp # 24 条投影/数学断言
 ├── docs/
+│   ├── README.md               # 文档索引（按"我要干什么"排）
 │   ├── 01-生态调研.md
 │   ├── 02-技术分析与反作弊.md
 │   ├── 03-偏移获取手册.md
-│   └── 04-反检测与OPSEC.md
-└── scripts/            # 构建脚本
+│   ├── 04-反检测与OPSEC.md
+│   ├── 05-快速上手.md          # clone → 第一个方框
+│   └── 06-构建与验证记录.md    # 真实构建日志与验证边界
+└── scripts/
+    ├── build_msvc.ps1          # Windows 一键构建
+    ├── build_mingw.sh          # 交叉编译（含依赖核对）
+    ├── toolchain-mingw64.cmake # CMake 交叉工具链
+    └── check_readonly.sh       # 只读约定自检
 ```
 
 ## 自检
 
 ```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
-ctest --test-dir build --output-on-failure     # 24 条数学断言
+# 数学层（任何平台）
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target test_math
+ctest --test-dir build --output-on-failure     # 1/1 passed，24 条断言
+
+# 只读约定（提交 PR 前必跑）
+./scripts/check_readonly.sh
+# → 无 WriteProcessMemory / VirtualAllocEx / CreateRemoteThread / socket / WinINet
+
+# Windows 侧能不能编（macOS/Linux 上用交叉编译器）
+./scripts/build_mingw.sh
+# → PE32+ executable (console) x86-64 + 无第三方 DLL 依赖
 ```
 
 数学层（投影/旋转/包围盒）是唯一能在非 Windows 环境完整验证的部分，已覆盖：
@@ -169,6 +219,71 @@ ctest --test-dir build --output-on-failure     # 24 条数学断言
 3. **一帧延迟**：独立进程读取 + 独立 swapchain，比内部注入多 1~3 帧。对 ESP 无影响，对自瞄用平滑补偿。
 4. **ACE 更新**：反作弊更新可能新增检测点（例如对 DMA 的总线特征、对覆盖窗口的合成器层检测）。本文档的缓解措施是"降低概率"而非"保证安全"。
 
+## 验证状态
+
+诚实分档，不把"编译过"说成"能跑"：
+
+| 层面 | 状态 | 证据 |
+|---|---|---|
+| 数学/投影正确性 | ✅ 已验证 | `test_math` 24 条断言 + `ctest` 1/1 passed |
+| Windows 侧可编译 | ✅ 已验证 | mingw-w64 g++ 16.2：15/15 翻译单元通过（[`docs/06`](docs/06-构建与验证记录.md)） |
+| Windows 侧可链接 | ✅ 已验证 | 链接产出 `PE32+ executable (console) x86-64`，无第三方 DLL 依赖 |
+| 只读约定 | ✅ 已验证 | `scripts/check_readonly.sh` 通过（无写内存/注入/网络调用） |
+| 程序能起窗、能画 | ⚠️ 未验证 | 需 Windows + D3D11 环境执行产物 |
+| 能 attach 游戏读到内存 | ⚠️ 未验证 | 需真实游戏进程 + 可用读取通道（ACE 会拦 RPM） |
+| ESP 贴合 / 骨骼 / 自瞄手感 | ⚠️ 未验证 | 需与当前游戏 build 匹配的偏移 + 游戏内实测 |
+
+**为什么后三行不能打勾**：交叉编译只证明"能生成合法 PE"，不证明运行时行为。它依赖三个外部条件——Windows 执行环境、游戏客户端与可用读取通道、匹配当前版本的游戏偏移表——都不在本仓库控制范围内。
+
+最快的自证路径（给有条件的人）：把 `config.ini` 的进程名临时改成 `notepad.exe`，跑一次。`[probe] ok` 说明"附加 + 读取 + PE 头校验"这条链路是通的；这一步过了还没数据，问题才在 ACE 或偏移，而不在代码。
+
+## Roadmap
+
+按"收益 / 成本"排，不按新旧排。
+
+### 0.9.x（当前，稳定性）
+
+- [x] 15/15 翻译单元在 mingw 下编译 + 链接出 PE32+
+- [x] 静态链接，消除 `libwinpthread-1.dll` 依赖
+- [x] 只读约定自动自检
+- [ ] `ReadBones` 改为单次整块读取（当前 14 次 RPM/角色/帧）
+- [ ] actor 分类加类指针缓存（当前每帧对 1000+ actor 重复解 FName）
+- [ ] 21:9 / 32:9 超宽屏投影测试用例
+
+### 0.10（可用性）
+
+- [ ] 血量/队伍字段半自动校准（`sdk_dump.py` 加批量探针打分）
+- [ ] 偏移表版本化管理（`offsets/<build>.ini` + 启动时按客户端版本自动选）
+- [ ] 配置热重载（菜单改动不必重启）
+- [ ] 日志分级与落盘开关（默认不落盘）
+
+### 1.0（工程完备）
+
+- [ ] 读取通道抽象出插件接口（RPM / 驱动 / DMA 各自独立编译单元）
+- [ ] 覆盖层支持多显示器与 DPI 缩放的显式处理（当前用 `GetSystemMetrics` 取主屏）
+- [ ] 单元测试扩展到 config 解析（INI 边界、缺键默认值）
+- [ ] 文档补齐：骨骼索引随角色变化的对照表
+
+### 不做
+
+- 注入、写内存、Hook 游戏进程（违反只读约定）
+- 内置驱动二进制、签名伪造
+- 自动更新下载、壳、混淆（可审计性优先）
+- 任何形式的"一键成品包"
+
+## 文档
+
+完整索引见 [`docs/README.md`](docs/README.md)。最常用的四份：
+
+| 文档 | 什么时候看 |
+|---|---|
+| [`docs/05-快速上手.md`](docs/05-快速上手.md) | 第一次跑，含 8 个真实踩坑点 |
+| [`docs/06-构建与验证记录.md`](docs/06-构建与验证记录.md) | 编译失败 / 想知道验证到哪一步 |
+| [`docs/03-偏移获取手册.md`](docs/03-偏移获取手册.md) | 游戏更新后偏移失效 |
+| [`docs/02-技术分析与反作弊.md`](docs/02-技术分析与反作弊.md) | 理解 UE4 遍历链路与检测面 |
+
 ## License
 
-MIT，见 `LICENSE`。
+MIT，见 [`LICENSE`](LICENSE)。
+
+使用时请遵守 [`DISCLAIMER.md`](DISCLAIMER.md)：本项目仅用于单机/私服/自建靶场与反作弊研究，禁止用于任何在线服务器。"Delta Force"、"三角洲行动" 等商标归其权利人所有，本项目与其无任何关联。

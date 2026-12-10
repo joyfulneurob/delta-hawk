@@ -11,7 +11,9 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #include <psapi.h>
-#pragma comment(lib, "psapi.lib")
+#ifdef _MSC_VER
+#pragma comment(lib, "psapi.lib")   // MSVC 自动链接；MinGW 走 CMake 的 target_link_libraries
+#endif
 #endif
 
 namespace dh {
@@ -28,7 +30,7 @@ bool IsReadableAddress(uint64_t a) { return a > 0x10000 && a < 0x00007FFFFFFFFFF
 
 Process::~Process() { Detach(); }
 
-std::vector<std::pair<uint32_t, std::string>> EnumProcesses() {
+std::vector<std::pair<uint32_t, std::string>> ListProcesses() {
     std::vector<std::pair<uint32_t, std::string>> out;
 #ifdef _WIN32
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -51,7 +53,7 @@ std::vector<std::pair<uint32_t, std::string>> EnumProcesses() {
 }
 
 bool Process::AttachByName(const std::vector<std::string>& candidates) {
-    const auto procs = EnumProcesses();
+    const auto procs = ListProcesses();
     for (const auto& cand : candidates) {
         const std::string want = ToLower(cand);
         for (const auto& [pid, name] : procs) {

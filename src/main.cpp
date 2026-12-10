@@ -62,6 +62,9 @@ struct EdgeKey {
     explicit EdgeKey(int) {}
     bool Pressed() { return false; }
 };
+#ifndef VK_F1
+#define VK_F1 0x70
+#endif
 #endif
 
 constexpr const char* kVersion = "0.9.0";
@@ -127,7 +130,7 @@ int main(int argc, char** argv) {
     proc.SetReaderKind(dh::ReaderKind::kDriverIo);   // ACE 下默认走驱动通道
     if (!proc.AttachByName(kProcessNames)) {
         std::printf("[main] 未找到游戏进程，已列出当前进程供核对：\n");
-        for (const auto& [pid, name] : dh::EnumProcesses()) {
+        for (const auto& [pid, name] : dh::ListProcesses()) {
             if (name.find("Delta") != std::string::npos || name.find("delta") != std::string::npos)
                 std::printf("  pid=%u  %s\n", pid, name.c_str());
         }

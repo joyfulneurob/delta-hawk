@@ -1,0 +1,6 @@
+# delta-hawk 偏移工具依赖
+# 只做跨进程读写与结构解析，不引入任何网络/爬虫库
+#
+#   pip install -r tools/requirements.txt
+#
+pymem>=1.12,<2.0

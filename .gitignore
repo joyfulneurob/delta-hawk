@@ -1,5 +1,7 @@
 # 构建产物
 build/
+build-win/
+build-mingw/
 out/
 *.exe
 *.obj
@@ -9,6 +11,10 @@ out/
 *.pdb
 *.ilk
 *.exp
+
+# 本地临时验证目录（试错脚本、编译探针）
+.slb-build-check/
+.slb-scratch/
 
 # 本地偏移（随版本变化，不入库）
 config/offsets.ini

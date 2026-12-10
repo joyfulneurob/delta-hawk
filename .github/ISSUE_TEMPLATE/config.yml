@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 构建失败 / 编译问题
+    url: https://github.com/OWNER/delta-hawk/blob/main/docs/06-构建与验证记录.md
+    about: 先看构建验证记录（含 mingw 交叉编译的完整命令与已知坑），再决定是否开 issue
+  - name: 偏移失效
+    url: https://github.com/OWNER/delta-hawk/blob/main/docs/03-偏移获取手册.md
+    about: 游戏更新必然导致偏移失效，这是预期行为。按手册重跑扫描器，或使用"偏移更新"模板
+  - name: 安全漏洞
+    url: https://github.com/OWNER/delta-hawk/security/advisories/new
+    about: 请走私密报告，不要开公开 issue
