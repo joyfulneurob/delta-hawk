@@ -1,10 +1,11 @@
 # delta-hawk
 
-[![build](https://github.com/OWNER/delta-hawk/actions/workflows/build.yml/badge.svg)](https://github.com/OWNER/delta-hawk/actions/workflows/build.yml)
+[![build](https://github.com/joyfulneurob/delta-hawk/actions/workflows/build.yml/badge.svg)](https://github.com/joyfulneurob/delta-hawk/actions/workflows/build.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey.svg)]()
 [![mingw](https://img.shields.io/badge/mingw--w64-g%2B%2B%2016.2-brightgreen.svg)](docs/06-构建与验证记录.md)
 [![c++](https://img.shields.io/badge/C%2B%2B-17-00599C.svg)]()
+[![Telegram](https://img.shields.io/badge/Telegram-%E4%BA%A4%E6%B5%81%E7%BE%A4-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/jiaoliuqunsbl)
 
 > ⚠️ **先读 [`DISCLAIMER.md`](DISCLAIMER.md)**：本项目是外部读取 + 图形编程的**技术研究样本**，只读、不注入、不写游戏内存、不含任何 `.sys`。禁止用于任何在线服务器。使用者自担全部后果。
 
@@ -292,6 +293,10 @@ ctest --test-dir build --output-on-failure     # 1/1 passed，24 条断言
 | [`docs/06-构建与验证记录.md`](docs/06-构建与验证记录.md) | 编译失败 / 想知道验证到哪一步 |
 | [`docs/03-偏移获取手册.md`](docs/03-偏移获取手册.md) | 游戏更新后偏移失效 |
 | [`docs/02-技术分析与反作弊.md`](docs/02-技术分析与反作弊.md) | 理解 UE4 遍历链路与检测面 |
+
+## 交流群
+
+**Telegram 交流群：[https://t.me/jiaoliuqunsbl](https://t.me/jiaoliuqunsbl)** —— 偏移失效、编译报错、配置调参、功能建议，都在群里聊；比开 issue 快。
 
 ## License
 
