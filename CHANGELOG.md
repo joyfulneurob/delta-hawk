@@ -14,6 +14,17 @@
 - 血量/队伍字段的半自动校准脚本
 - 21:9 / 32:9 超宽屏投影测试用例
 
+## [0.9.2] - 2026-12-11
+
+首个**公开 GitHub 开源版本**的收尾整理（代码与 0.9.1 一致，只动仓库外观与入口）。
+
+### 变更
+
+- **README**：删掉会显示 `build: failing` 的 Actions 徽章（本仓库暂不启用 CI），换成 Releases 版本徽章；"没有 Windows 机器"的下载指引从 Actions Artifacts 改为 Releases 里的预编译 exe。
+- **README / Issue 模板**：`github.com/OWNER/delta-hawk` 占位符替换为实际仓库地址 `github.com/joyfulneurob/delta-hawk`。
+- **README**：新增「交流群」段落 —— Telegram [https://t.me/jiaoliuqunsbl](https://t.me/jiaoliuqunsbl)，偏移失效 / 编译报错 / 配置调参都走群里。
+- 仓库结构说明里移除 `workflows/build.yml` 条目（CI 工作流文件保留在本地，未随本次公开推送）。
+
 ## [0.9.1] - 2026-12-10
 
 本轮是**开源发布前的工程收敛**：把"能编"这件事从"人工审阅认为能编"变成"交叉编译器实际链接出 PE32+"。

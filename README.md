@@ -1,6 +1,6 @@
 # delta-hawk
 
-[![build](https://github.com/joyfulneurob/delta-hawk/actions/workflows/build.yml/badge.svg)](https://github.com/joyfulneurob/delta-hawk/actions/workflows/build.yml)
+[![release](https://img.shields.io/github/v/release/joyfulneurob/delta-hawk?style=flat-square&color=blue)](https://github.com/joyfulneurob/delta-hawk/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey.svg)]()
 [![mingw](https://img.shields.io/badge/mingw--w64-g%2B%2B%2016.2-brightgreen.svg)](docs/06-构建与验证记录.md)
@@ -76,7 +76,7 @@ cmake -B build-mingw -DCMAKE_TOOLCHAIN_FILE=scripts/toolchain-mingw64.cmake \
 cmake --build build-mingw --parallel
 ```
 
-**没有 Windows 机器？** 直接下 CI 产物：`Actions` → 最新 `build` → Artifacts → `delta-hawk-win64-mingw`（Ubuntu 交叉编译产出）或 `delta-hawk-win64-msvc`。
+**没有 Windows 机器？** 直接下预编译产物：右侧 [Releases](https://github.com/joyfulneurob/delta-hawk/releases) → `delta-hawk.exe`（MinGW-w64 交叉编译、静态链接、单文件）。
 
 构建阶段的实际验证记录（15 个翻译单元、链接期踩的 3 个坑、导入表核对）见 [`docs/06-构建与验证记录.md`](docs/06-构建与验证记录.md)。
 
@@ -146,7 +146,6 @@ delta-hawk/
 ├── CONTRIBUTING.md             # 提交规范 + 偏移校准贡献流程
 ├── CHANGELOG.md / CODE_OF_CONDUCT.md
 ├── .github/
-│   ├── workflows/build.yml     # MSVC 构建 + mingw 交叉 + 数学测试 + Python 检查
 │   ├── ISSUE_TEMPLATE/{bug_report,offset_update,feature_request}.md
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── include/dh/
